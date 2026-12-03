@@ -345,36 +345,93 @@ function zoneTip(z){ if(!R)return `<b>${ZN[z]}</b>`; const q=R.zones[z];
   return `<b>${ZN[z]}</b>`+row('Generation',fmt(q.gen+q.embW+q.embS))+row('Imports landing here',fmt(q.ic))+row('Demand (est.)',fmt(q.demand))+(q.charge>1?row('Storage charging / exports',fmt(q.charge)):'')+row('Net to grid',fmtS(q.net))+row('Carbon intensity',Math.round(zoneCI(z))+' g/kWh')+(M&&M.Z[z]?row('Money, net for the half-hour',(M.Z[z].net>=0?'+':'')+gbp(M.Z[z].net)):''); }
 
 // ---------- data
-async function j(url,ms=25000){ const r=await fetch(url,{signal:AbortSignal.timeout?AbortSignal.timeout(ms):undefined}); if(!r.ok) throw new Error(r.status+' '+url.split('?')[0]); return r.json(); }
+const failWanted=(()=>{ try{ return /^(localhost|127\.0\.0\.1)$/.test(location.hostname)?(new URLSearchParams(location.search).get('fail')||''):''; }catch(e){ return ''; }})();
+function shouldFail(url){
+  if(!failWanted) return false;
+  if(failWanted==='fuelinst') return /FUELINST/.test(url);
+  if(failWanted==='pn') return /physical\/all/.test(url);
+  if(failWanted==='boa') return /acceptances\/all/.test(url);
+  if(failWanted==='emb') return /datastore_search/.test(url)&&!/datastore_search_sql/.test(url);
+  if(failWanted==='prices') return /market-index|system-prices/.test(url);
+  if(failWanted==='balancing') return /indicative\/(cashflows|volumes)/.test(url);
+  if(failWanted==='daref') return /datastore_search_sql/.test(url);
+  return false;
+}
+async function j(url,ms=25000){ if(shouldFail(url)) throw new Error('data unavailable'); const r=await fetch(url,{signal:AbortSignal.timeout?AbortSignal.timeout(ms):undefined}); if(!r.ok) throw new Error(r.status+' '+url.split('?')[0]); return r.json(); }
+async function settled(url,ms){ try{ return {ok:true,value:await j(url,ms)}; }catch(e){ console.warn(e); return {ok:false,error:e}; } }
+function spAt(ms){
+  const local=new Date(ms).toLocaleString('sv-SE',{timeZone:'Europe/London'});
+  const sd=local.slice(0,10);
+  const [hh,mm]=local.slice(11,16).split(':').map(Number);
+  return {sd,sp:Math.floor((hh*60+mm)/30)+1,spStart:Math.floor(ms/1800000)*1800000};
+}
 const EMB_RES=['db6c038f-98af-4570-ab60-24d71ebd0ae5','31861619-0b86-47ba-bac2-d008a760af54'];
 let offset=0, liveStart=null; const cache=new Map();
 let lastEmb=null;
 async function embFor(sd,sp,live){
   const pick=m=>({wind:m.EMBEDDED_WIND_FORECAST,solar:m.EMBEDDED_SOLAR_FORECAST});
+  const match=recs=>(recs||[]).find(r=>String(r.SETTLEMENT_DATE).slice(0,10)===sd&&+r.SETTLEMENT_PERIOD===+sp);
   if(live){ try{ const q=await j(`https://api.neso.energy/api/3/action/datastore_search?resource_id=${EMB_RES[0]}&limit=8`,8000);
-      const m=q.result.records.find(r=>r.SETTLEMENT_DATE.slice(0,10)===sd&&r.SETTLEMENT_PERIOD===sp)||q.result.records[0]; if(m) return (lastEmb=pick(m)); }catch(e){}
-    return lastEmb?{...lastEmb,stale:true}:{wind:0,solar:0,missing:true}; }
+      const m=match(q.result.records); if(m) return (lastEmb=pick(m)); }catch(e){} }
   const f=encodeURIComponent(JSON.stringify({SETTLEMENT_DATE:sd+'T00:00:00',SETTLEMENT_PERIOD:sp}));
   for(const id of EMB_RES){ try{ const q=await j(`https://api.neso.energy/api/3/action/datastore_search?resource_id=${id}&filters=${f}&sort=_id%20desc&limit=1`,8000);
-    const m=q.result.records[0]; if(m) return pick(m); }catch(e){} }
-  return {wind:0,solar:0,missing:true};
+    const m=q.result.records[0]; if(m) return (lastEmb=pick(m)); }catch(e){} }
+  return lastEmb?{...lastEmb,stale:true}:{wind:0,solar:0,missing:true};
+}
+async function fetchPnBoa(sd,sp){
+  const [pnR,boaR]=await Promise.all([
+    settled(`${ELX}/balancing/physical/all?dataset=PN&settlementDate=${sd}&settlementPeriod=${sp}`),
+    settled(`${ELX}/balancing/acceptances/all?settlementDate=${sd}&settlementPeriod=${sp}`)
+  ]);
+  const pn=pnR.ok&&Array.isArray(pnR.value.data)?pnR.value.data:[];
+  const boa=boaR.ok&&Array.isArray(boaR.value.data)?boaR.value.data:[];
+  return {pn,boa,pnFailed:!pnR.ok,boaFailed:!boaR.ok};
+}
+async function latestPnBoa(sd,sp,spStart,live){
+  const maxBack=live?12:1;
+  for(let i=0;i<maxBack;i++){
+    const q=i?spAt(spStart-i*1800000):{sd,sp,spStart};
+    const r=await fetchPnBoa(q.sd,q.sp);
+    if(r.pn.length||r.boa.length||!live) return {...r,...q,pnMissing:!r.pn.length,boaMissing:!r.boa.length};
+  }
+  return {pn:[],boa:[],sd,sp,spStart,pnFailed:false,boaFailed:false,pnMissing:true,boaMissing:true};
+}
+async function fetchFuelinst(from,to){
+  const r=await settled(`${ELX}/datasets/FUELINST/stream?publishDateTimeFrom=${from.toISOString()}&publishDateTimeTo=${to.toISOString()}`);
+  if(!r.ok) return {rows:[],failed:true};
+  return {rows:Array.isArray(r.value)?r.value:[],failed:false};
 }
 async function fetchPeriod(target){ // target: settlement-period start (ms) or null for live
-  const now=Date.now(); const from=new Date(target==null?now-40*60000:target), to=new Date(target==null?now:target+1800000);
-  let fuel=await j(`${ELX}/datasets/FUELINST/stream?publishDateTimeFrom=${from.toISOString()}&publishDateTimeTo=${to.toISOString()}`);
-  if(target!=null) fuel=fuel.filter(r=>{const s=Date.parse(r.startTime);return s>=target&&s<target+1800000});
-  if(!fuel.length) throw new Error('no FUELINST data for that time');
-  const last=fuel.reduce((a,b)=>b.startTime>a.startTime?b:a);
-  const fi=fuel.filter(r=>r.startTime===last.startTime);
-  const sd=last.settlementDate, sp=last.settlementPeriod;
-  const spStart=Math.floor(Date.parse(last.startTime)/1800000)*1800000;
-  const t=target==null?Math.min(now,spStart+1800000-60000):spStart+15*60000;
-  const [pn,boa,emb]=await Promise.all([
-    j(`${ELX}/balancing/physical/all?dataset=PN&settlementDate=${sd}&settlementPeriod=${sp}`),
-    j(`${ELX}/balancing/acceptances/all?settlementDate=${sd}&settlementPeriod=${sp}`),
-    embFor(sd,sp,target==null)]);
-  const r=GBFlow.compute(GEO,{fuelinst:fi,pn:pn.data,boa:boa.data,emb,t});
-  Object.assign(r,{time:new Date(target==null?Date.parse(last.startTime):spStart),sp,sd,spStart,embMissing:!!emb.missing,live:target==null});
+  const now=Date.now(), live=target==null, want=spAt(live?now:target);
+  const from=new Date(live?now-8*3600000:want.spStart-2*3600000);
+  const to=new Date(live?now:want.spStart+1800000+3*3600000);
+  const fiR=await fetchFuelinst(from,to);
+  let sd=want.sd, sp=want.sp, spStart=want.spStart, last=null, fi=[], fiMissing=true;
+  const fiFailed=!!fiR.failed;
+  if(fiR.rows.length){
+    if(live){
+      last=fiR.rows.reduce((a,b)=>b.startTime>a.startTime?b:a);
+      fi=fiR.rows.filter(r=>r.startTime===last.startTime);
+      const q=spAt(Date.parse(last.startTime));
+      sd=last.settlementDate||q.sd; sp=last.settlementPeriod||q.sp; spStart=q.spStart;
+      fiMissing=false;
+    } else {
+      const fuel=fiR.rows.filter(r=>{const s=Date.parse(r.startTime);return s>=spStart&&s<spStart+1800000;});
+      if(fuel.length){ last=fuel.reduce((a,b)=>b.startTime>a.startTime?b:a); fi=fuel.filter(r=>r.startTime===last.startTime); fiMissing=false; }
+    }
+  }
+  // When FUELINST is available it sets the clock, so PN/BOA are fetched for the same half-hour.
+  // If it is missing, walk back from the requested (or current) period to the latest PN.
+  const pack=fiMissing
+    ? await latestPnBoa(sd,sp,spStart,live)
+    : Object.assign(await fetchPnBoa(sd,sp),{sd,sp,spStart});
+  if(fiMissing){ sd=pack.sd; sp=pack.sp; spStart=pack.spStart; }
+  const pn=pack.pn, boa=pack.boa, pnMissing=!pack.pn.length, boaMissing=!pack.boa.length, pnFailed=!!pack.pnFailed, boaFailed=!!pack.boaFailed;
+  const t=live?Math.min(now,spStart+1800000-60000):spStart+15*60000;
+  const emb=await embFor(sd,sp,live);
+  const r=GBFlow.compute(GEO,{fuelinst:fi,pn,boa,emb,t});
+  const dataTime=last?Date.parse(last.startTime):(live?t:spStart);
+  Object.assign(r,{time:new Date(dataTime),sp,sd,spStart,embMissing:!!emb.missing,live,delayed:live&&(now-dataTime>15*60000),fiMissing,fiFailed,pnMissing,pnFailed,boaMissing,boaFailed});
   r.daRef=null;
   return r;
 }
@@ -387,7 +444,7 @@ async function loadDaRef(r){ // NESO day-ahead B6 forecast, for comparison only
 // ---------- prices & balancing payments (Elexon)
 const PL=Object.fromEntries(GEO.plants.map(x=>[x[0],x]));
 const gbp=v=>{ const a=Math.abs(v); return (v<0?'−':'')+'£'+(a>=1e6?(a/1e6).toFixed(2)+'m':a>=1e3?Math.round(a/1e3)+'k':Math.round(a)); };
-let PRICES=null, pricesAt=0, BAL=null; const balCache=new Map();
+let PRICES=null, pricesAt=0, pricesTried=false, BAL=null; const balCache=new Map();
 async function loadPrices(){
   if(PRICES && Date.now()-pricesAt<4*60000) return PRICES;
   const now=Date.now(), from=new Date(now-50*3600000);
@@ -401,7 +458,8 @@ async function loadPrices(){
 }
 async function loadBalancing(t,sd,sp){
   if(balCache.has(t)) return balCache.get(t);
-  const [b,o,vb,vo]=await Promise.all([...['bid','offer'].map(s=>j(`${ELX}/balancing/settlement/indicative/cashflows/all/${s}/${sd}/${sp}`)),
+  const [b,o,vb,vo]=await Promise.all([
+    ...['bid','offer'].map(s=>j(`${ELX}/balancing/settlement/indicative/cashflows/all/${s}/${sd}/${sp}`).catch(()=>({data:[]}))),
     ...['bid','offer'].map(s=>j(`${ELX}/balancing/settlement/indicative/volumes/all/${s}/${sd}/${sp}`).catch(()=>({data:[]})))]);
   if(!b.data.length&&!o.data.length) return null;
   const units={}, U=id=>(units[id] ||= {u:id,bid:0,offer:0,vbid:0,voffer:0});
@@ -411,12 +469,13 @@ async function loadBalancing(t,sd,sp){
   const res={t,sd,sp,units:list}; balCache.set(t,res); return res;
 }
 async function balFor(r){
-  for(let i=0;i<(r.live?5:1);i++){ const t=r.spStart-i*1800000; let sd=r.sd, sp=r.sp;
-    if(i){ const q=(PRICES||[]).find(o=>o.t===t); if(!q) continue; sd=q.sd; sp=q.sp; }
+  for(let i=0;i<(r.live?5:1);i++){ const t=r.spStart-i*1800000; const q=(PRICES||[]).find(o=>o.t===t), w=i?spAt(t):null;
+    const sd=q?q.sd:(w?w.sd:r.sd), sp=q?q.sp:(w?w.sp:r.sp);
     try{ const b=await loadBalancing(t,sd,sp); if(b) return b; }catch(e){} }
   return null;
 }
 async function loadExtras(my){
+  pricesTried=true;
   try{ await loadPrices(); }catch(e){ console.warn('prices',e); }
   let b=null; try{ b=await balFor(R); }catch(e){}
   if(my!==loadSeq) return;
@@ -476,7 +535,8 @@ function drawBal(){
 }
 function pricePanel(){
   const pt=document.getElementById('ptiles'), pc=document.getElementById('pchart'), bp=document.getElementById('balpanel');
-  if(!PRICES||!PRICES.length){ pt.innerHTML='<p class="hint">Price data unavailable.</p>'; pc.innerHTML=''; bp.innerHTML=''; return; }
+  if(!PRICES||!PRICES.length){ pt.innerHTML='<p class="err">Price data unavailable.</p>'; pc.innerHTML=''; }
+  else {
   const at=PRICES.filter(o=>o.t<=R.spStart), cur=at[at.length-1]||PRICES[0];
   const midP=[...at].reverse().find(o=>o.mid!=null&&o.midVol>0)||[...at].reverse().find(o=>o.mid!=null), sysP=[...at].reverse().find(o=>o.sys!=null);
   const lab=o=>o&&o.t!==R.spStart?` (${fmtT(new Date(o.t))})`:'';
@@ -506,8 +566,9 @@ function pricePanel(){
     hov.innerHTML+=`<text x="${tx}" y="${m.t+9}" text-anchor="middle" style="font-size:11px;fill:var(--text-primary);paint-order:stroke;stroke:var(--surface-1);stroke-width:3px">${txt}</text>`; };
   svgc.onmouseleave=()=>{ hov.innerHTML=''; };
   svgc.onclick=e=>{ const o=near(e); if(!liveStart) return; const k=Math.round((liveStart-o.t)/1800000); if(k>=0&&k<=96&&k!==offset){ offset=k; step(); } };
+  }
   // balancing summary
-  if(!BAL){ bp.innerHTML=`<h3>Balancing payments</h3><p class="hint">${R.live?'Not yet published for the last two hours.':'Not published for this half-hour.'}</p>`; return; }
+  if(!BAL){ bp.innerHTML=`<h3>Balancing payments</h3><p class="err">Balancing payments data unavailable.</p>`; return; }
   const s=balSummary(BAL.units);
   const windDown=BAL.units.filter(u=>u.bid>0&&(PL[u.u]||[])[4]==='WIND').reduce((a,u)=>a+u.bid,0);
   const top=BAL.units.slice().sort((a,b)=>Math.abs(b.tot)-Math.abs(a.tot)).slice(0,7);
@@ -538,8 +599,16 @@ async function load(){
   else r=await getPeriod(liveStart-offset*1800000);
   if(my!==loadSeq) return;            // a newer request has superseded this one
   R=r; daRef=r.daRef; BAL=(BAL&&r.live&&BAL.t>=r.spStart-5*1800000)||(BAL&&BAL.t===r.spStart)?BAL:null; draw(); drawBal(); pricePanel(); loadExtras(my);
-  loadDaRef(r).then(()=>{ if(my===loadSeq&&R===r){ daRef=r.daRef||null; panel(); } });
-  stamp.innerHTML=r.live?`<b>Live</b> · ${fmtT(r.time)} UK time<span class="long"> · updates every 5 min</span>`+(r.embMissing?' · <span class="err">no embedded estimate</span>':''):`${fmtT(r.time,true)} UK time · period ${r.sp}`+(r.embMissing?' · <span class="err">no embedded estimate</span>':'');
+  loadDaRef(r).then(()=>{ if(my===loadSeq&&R===r){ daRef=r.daRef; panel(); } });
+  const bits=[];
+  if(r.live&&r.delayed) bits.push(`<b>Delayed</b> · ${fmtT(r.time)} UK time<span class="long"> · latest available</span>`);
+  else if(r.live) bits.push(`<b>Live</b> · ${fmtT(r.time)} UK time<span class="long"> · updates every 5 min</span>`);
+  else bits.push(`${fmtT(r.time,true)} UK time · period ${r.sp}`);
+  if(r.fiMissing) bits.push('<span class="err">no FUELINST</span>');
+  if(r.pnMissing) bits.push('<span class="err">no unit output</span>');
+  if(r.boaFailed) bits.push('<span class="err">no acceptances</span>');
+  if(r.embMissing) bits.push('<span class="err">no embedded estimate</span>');
+  stamp.innerHTML=bits.join(' · ');
   document.getElementById('next').disabled=offset===0; document.getElementById('live').classList.toggle('on',offset===0);
 }
 function step(){ clearTimeout(stepTimer); const s=document.getElementById('stamp'); if(liveStart) s.textContent=offset===0?'Loading…':`Loading ${fmtT(new Date(liveStart-offset*1800000),true)}…`; document.getElementById('next').disabled=offset===0; stepTimer=setTimeout(run,250); }
@@ -611,7 +680,7 @@ function money(){
   for(const z in Z){ const q=Z[z], sh=R.zones[z].demand/dTot; q.cfdShare=cfdTot*sh; q.balShare=balTot*sh; q.wholesale=q.sell-q.use; q.net=q.wholesale+q.cfd-q.cfdShare+q.bal-q.balShare; }
   return {P, pt:pr.t, Z, imp, exp, cfdTot, balTot, use:Object.values(Z).reduce((a,q)=>a+q.use,0)};
 }
-let M=null; window.__gbpf={money:()=>money(),ZN:()=>ZN};  // for checking figures from the console
+let M=null; window.__gbpf={money:()=>money(),ZN:()=>ZN,fetchPeriod,spAt,j};  // for checking figures from the console
 function moneyRows(q){ const r=(a,v,sub)=>`<tr><td>${a}${sub?`<div class="hint">${sub}</div>`:''}</td><td class="num">${v>=0?'+':''}${gbp(v)}</td></tr>`;
   return `<table class="mtab">${r('Paid for electricity used',-q.use)}${r('Received for electricity generated',q.sell)}
     ${q.cfd?r('CfD difference payments',q.cfd,q.cfd<0?'generators paying back: price above strike':`to ${q.cfdN} contract unit${q.cfdN>1?'s':''}`):''}${r('Share of the CfD levy',-q.cfdShare,q.cfdShare<0?'refunded: CfD generators are paying back':'paid by its consumers')}
@@ -619,7 +688,7 @@ function moneyRows(q){ const r=(a,v,sub)=>`<tr><td>${a}${sub?`<div class="hint">
     <tr class="tot"><td>Net ${q.net>=0?'received':'paid out'}</td><td class="num">${q.net>=0?'+':''}${gbp(q.net)}</td></tr></table>`; }
 function moneyPanel(){
   const mp=document.getElementById('moneypanel'); M=money();
-  if(!M){ mp.innerHTML=''; return; }
+  if(!M){ mp.innerHTML=(R&&pricesTried)?'<h3>Money in / out</h3><p class="err">Money in / out data unavailable.</p>':''; return; }
   const top=Object.entries(M.Z).sort((a,b)=>b[1].net-a[1].net);
   const line=([z,q])=>`<div class="br"><span>${ZN[z]}</span><span>${q.net>=0?'+':''}${gbp(q.net)}</span></div>`;
   mp.innerHTML=`<h3>Money for the half-hour ${fmtT(new Date(R.spStart))}–${fmtT(new Date(R.spStart+1800000))}</h3>
@@ -844,13 +913,18 @@ function stack(container,keys,parts){ // parts: {key: mw}
 function panel(){
   const b6=R.flows.filter(f=>['_F','_G','_D'].includes(f.b)&&f.a==='_N').reduce((s,f)=>s+f.mw,0), b6dc=R.flows.find(f=>f.a==='_N'&&f.b==='_D').mw, b6ac=b6-b6dc;
   const nat={}; for(const [k,v] of Object.entries(R.nat)) nat[fuelKey(k)]=(nat[fuelKey(k)]||0)+v; if(R.icNet>0) nat.Imports=R.icNet;
+  const miss=[];
+  if(R.fiMissing) miss.push('Metered national totals and interconnectors (FUELINST) are unavailable; station output is unscaled and interconnector flows are omitted.');
+  if(R.pnMissing) miss.push('Unit-level output is unavailable, so power stations are not shown.');
+  if(R.embMissing) miss.push('Embedded wind and solar estimate is unavailable.');
   document.getElementById('tiles').innerHTML=
     `<div class="tile"><div class="k">Demand (est.)</div><div class="v">${(R.demand/1000).toFixed(1)} GW</div><div class="n">incl. embedded wind &amp; solar</div></div>`+
-    `<div class="tile"><div class="k">Net imports</div><div class="v">${fmtS(R.icNet)}</div><div class="n">${R.ics.filter(c=>c.mw>0).length} of ${R.ics.length} links importing</div></div>`+
-    `<div class="tile"><div class="k">Scotland → England</div><div class="v">${(b6/1000).toFixed(1)} GW</div><div class="n">AC ${(b6ac/1000).toFixed(1)} GW + Western HVDC ${(b6dc/1000).toFixed(1)} GW${daRef?`<br>NESO day-ahead SCOTEX ${(daRef.flow/1000).toFixed(1)} GW, limit ${(daRef.limit/1000).toFixed(1)} GW`:''}</div></div>`+
-    `<div class="tile"><div class="k">Carbon intensity</div><div class="v">${Math.round(natCI())} g</div><div class="n">CO₂ per kWh, GB supply incl. imports</div></div>`;
+    `<div class="tile"><div class="k">Net imports</div><div class="v">${R.fiMissing?'–':fmtS(R.icNet)}</div><div class="n">${R.fiMissing?'interconnector data unavailable':`${R.ics.filter(c=>c.mw>0).length} of ${R.ics.length} links importing`}</div></div>`+
+    `<div class="tile"><div class="k">Scotland → England</div><div class="v">${(b6/1000).toFixed(1)} GW</div><div class="n">AC ${(b6ac/1000).toFixed(1)} GW + Western HVDC ${(b6dc/1000).toFixed(1)} GW${daRef?`<br>NESO day-ahead SCOTEX ${(daRef.flow/1000).toFixed(1)} GW, limit ${(daRef.limit/1000).toFixed(1)} GW`:daRef===false?`<br><span class="err">day-ahead forecast unavailable</span>`:''}</div></div>`+
+    `<div class="tile"><div class="k">Carbon intensity</div><div class="v">${Math.round(natCI())} g</div><div class="n">CO₂ per kWh, GB supply incl. imports</div></div>`+
+    (miss.length?`<p class="err" style="margin:6px 0 0">${miss.join(' ')}</p>`:'');
   stack('nat',FUELS,nat);
-  document.getElementById('natHead').textContent=R.live?"Britain's supply right now":`Britain's supply at ${fmtT(R.time,true)}`;
+  document.getElementById('natHead').textContent=R.fiMissing?(R.live?"Britain's supply (unit notifications)":`Britain's supply at ${fmtT(R.time,true)} (unit notifications)`):(R.live&&!R.delayed?"Britain's supply right now":`Britain's supply at ${fmtT(R.time,true)}`);
   // boundary table
   const rows=R.flows.slice().sort((a,b)=>Math.abs(b.mw)-Math.abs(a.mw)).slice(0,10).map(f=>{const from=f.mw>=0?f.a:f.b,to=f.mw>=0?f.b:f.a;return `<tr><td>${ZN[from]} → ${ZN[to]}<div class="hint">${f.label}</div></td><td class="num">${fmt(Math.abs(f.mw))}</td></tr>`}).join('');
   document.getElementById('flowtable').innerHTML=`<table><thead><tr><th>Largest estimated flows</th><th class="num">Flow</th></tr></thead><tbody>${rows}</tbody></table>`;
