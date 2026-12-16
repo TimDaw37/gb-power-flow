@@ -53,7 +53,7 @@ body{margin:0;background:var(--surface-0);color:var(--text-primary);font:14px/1.
 header{padding:14px 20px 10px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;border-bottom:1px solid var(--border);background:var(--surface-1)}
 h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.01em}
 .sub{color:var(--text-secondary);font-size:13px}
-.status{margin-left:auto;font-size:12.5px;color:var(--text-muted);display:flex;gap:10px;align-items:center}
+.status{margin-left:auto;font-size:12.5px;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:flex-end}
 button{font:inherit;font-size:12.5px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-primary);border-radius:6px;padding:4px 10px;cursor:pointer}
 button:hover{border-color:var(--text-muted)}
 main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;min-height:calc(100vh - 54px)}
@@ -152,6 +152,13 @@ h3{font-size:12.5px;margin:12px 0 4px;color:var(--text-secondary);font-weight:60
 .unitctl{display:inline-flex;margin-left:8px}.unitctl button{border-radius:0;min-width:0;padding-left:8px;padding-right:8px}.unitctl button:first-child{border-radius:6px 0 0 6px}.unitctl button:last-child{border-radius:0 6px 6px 0;border-left:none}.unitctl button.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
 @media (max-width:600px){.unitctl{margin-left:0}}
 #live.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+button:disabled{opacity:.45;cursor:default}
+button:disabled:hover{border-color:var(--border)}
+.when{display:inline-flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.when label,.when .uk{font-size:12.5px;color:var(--text-secondary)}
+.when input{font:inherit;font-size:12.5px;color:var(--text-primary);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:3px 6px}
+.when input:focus{outline:2px solid var(--div-neg);outline-offset:1px}
+@media (max-width:600px){.when{width:100%}.when input[type=date]{flex:1;min-width:0}}
 .toggles .mode{border-top:1px solid var(--border);margin-top:4px;padding-top:6px;display:flex;flex-direction:column;gap:5px}
 .toggles .mode b{font-weight:600;color:var(--text-primary);font-size:12px}
 .fkeys{display:flex;flex-wrap:wrap;gap:3px 9px;margin-top:4px;font-size:11.5px}
@@ -171,7 +178,7 @@ a{color:var(--div-neg)}
 <header>
   <h1>Britain's electricity – where it's made, where it flows</h1>
   <span class="sub">Live, indicative: a 14-zone model driven by Elexon and NESO data</span>
-  <span class="status"><span class="tctl"><button id="prev" type="button" aria-label="Previous half-hour" title="Previous half-hour">◀</button><span id="stamp">Loading…</span><button id="next" type="button" aria-label="Next half-hour" title="Next half-hour" disabled>▶</button><button id="live" type="button" class="on" title="Back to live">Live</button></span><span class="unitctl" role="group" aria-label="Price units"><button type="button" data-u="kwh" title="Pence per kilowatt-hour, as on a household bill">p/kWh</button><button type="button" data-u="mwh" title="Pounds per megawatt-hour, as traded wholesale">£/MWh</button></span></span>
+  <span class="status"><span class="tctl"><button id="prev" type="button" aria-label="Previous half-hour" title="Previous half-hour">◀</button><span id="stamp">Loading…</span><button id="next" type="button" aria-label="Next half-hour" title="Next half-hour" disabled>▶</button><button id="live" type="button" class="on" title="Back to live">Live</button></span><form class="when" id="when" title="Half-hours are in UK time, Greenwich or British Summer Time"><label for="whenDate">Go to</label><input id="whenDate" type="date" min="2016-03-01" required aria-label="Date, UK time"><input id="whenTime" type="time" step="1800" required aria-label="Time, UK" value="12:00"><span class="uk">UK time</span><button type="submit">Show</button></form><span class="unitctl" role="group" aria-label="Price units"><button type="button" data-u="kwh" title="Pence per kilowatt-hour, as on a household bill">p/kWh</button><button type="button" data-u="mwh" title="Pounds per megawatt-hour, as traded wholesale">£/MWh</button></span></span>
 </header>
 <main>
   <div id="mapwrap">
@@ -238,7 +245,8 @@ a{color:var(--div-neg)}
       <p><b>Demand by place.</b> National demand is everything generated plus net imports, less storage charging. It is shared between the 14 distribution areas using suppliers' own half-hourly demand notifications for each area, which gives a live regional shape.</p>
       <p><b>Flows.</b> Each region's surplus or deficit is passed across a reduced 23-path network with a DC power-flow approximation, using rough transfer capabilities as weights. That gives a <i>pattern</i> of flow, not the flow on any real circuit. The Western HVDC link is treated as an ordinary path, although in reality it is set by the operator.</p>
       <p><b>"Where does it come from?"</b> Power does not travel from one station to one customer. The breakdown uses <i>proportional sharing</i> (Bialek's flow tracing): at each region, incoming power is assumed to mix evenly before moving on. It is an accounting convention, not a measurement.</p>
-      <p><b>Prices.</b> Britain has one national wholesale price, not regional ones. The market index price is the volume-weighted price of short-term trading on the power exchange for each half-hour; the imbalance (cash-out) price is what suppliers and generators pay or receive for being out of balance. Most electricity is sold through private contracts whose prices are not published.</p>
+      <p><b>Prices.</b> Britain has one national wholesale price, not regional ones. The market index price is the volume-weighted price of short-term trading on the power exchange for each half-hour; the imbalance (cash-out) price is what suppliers and generators pay or receive for being out of balance. Most electricity is sold through private contracts whose prices are not published. The chart shows about 48 hours up to the half-hour on screen. Click it to jump to that time.</p>
+      <p><b>Past half-hours.</b> Choose a date and a time (UK) and press Show, or step with ◀ ▶ and the arrow keys. The address bar keeps the moment as <code>?t=YYYY-MM-DDTHH:mm</code>, alongside a view such as <code>#landscape</code> or <code>#london</code>, so a link opens that half-hour. <b>Live</b> returns to now. Nothing is stored: each half-hour is fetched as you open it. Metered generation and unit notifications go back to 1 March 2016. Where a source has nothing for the date, that figure is marked unavailable and the rest of the map still loads.</p>
       <p><b>Balancing payments.</b> Every unit in the Balancing Mechanism publishes the prices at which it will increase output (offers) or reduce it (bids), and the system operator's instructions are public. Elexon's indicative cashflows give what each unit was paid, or paid back, for those instructions in each half-hour. Wind farms usually have negative bid prices (they lose subsidy when switched off), so they are paid to reduce output; a unit with a positive bid price pays it back when turned down, because it had already sold that power in the market and no longer has to make it (for gas plant the bid roughly reflects the fuel saved; a wind farm saves no fuel but still returns the value of power it sold). Cashflows are published about half an hour after the period, so live view shows the latest published half-hour.</p>
       <p><b>Check against NESO.</b> NESO publishes forecast day-ahead flows across major boundaries (before constraint actions). Scotland→England (B6/SCOTEX) is the most useful comparison: when the model shows less than that forecast, the gap is mostly curtailed Scottish wind.</p>
       <p>Data: <a href="https://bmrs.elexon.co.uk/" target="_blank" rel="noopener">Elexon Insights (BMRS)</a> – FUELINST, PN, BOALF; <a href="https://www.neso.energy/data-portal" target="_blank" rel="noopener">NESO data portal</a> – embedded wind &amp; solar forecast, DNO licence-area boundaries. Town populations for the landscape view: <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0). Built by Tim Daw, 2026. <a href="https://github.com/TimDaw37/gb-power-flow" target="_blank" rel="noopener">Source code on GitHub</a> (MIT licence).</p>
@@ -1688,18 +1696,41 @@ function spAt(ms){
   const [hh,mm]=local.slice(11,16).split(':').map(Number);
   return {sd,sp:Math.floor((hh*60+mm)/30)+1,spStart:Math.floor(ms/1800000)*1800000};
 }
-const EMB_RES=['db6c038f-98af-4570-ab60-24d71ebd0ae5','31861619-0b86-47ba-bac2-d008a760af54'];
-let offset=0, liveStart=null; const cache=new Map();
+// Live resource only holds roughly the next fortnight. Each calendar year from 2019 has its own archive.
+// The 2026 archive answers a filtered lookup quickly; earlier years often do not, so a slow year is
+// remembered and then skipped rather than holding the map up on every step.
+const EMB_LIVE='db6c038f-98af-4570-ab60-24d71ebd0ae5';
+const EMB_YEAR={
+  2019:'bc4d1093-ecf2-46d8-b207-7a0e3e8fb957',
+  2020:'8a7249d4-ee67-45aa-9641-a3e063f54dba',
+  2021:'794107f5-8567-4b32-ae3a-6817fec73e5c',
+  2022:'07b0b42c-5152-4fc5-bcd1-e10ec8ec07de',
+  2023:'26c9ef64-ce43-4e22-b984-ef013636aacb',
+  2024:'06abd00a-ef6b-488b-9b6d-5e08fdc0c890',
+  2025:'fc13df13-2dad-4a1c-b9e3-4569efba4955',
+  2026:'31861619-0b86-47ba-bac2-d008a760af54'
+};
+const embSlow=new Set();
+let viewAt=null, liveStart=null; const cache=new Map();
 let lastEmb=null;
 async function embFor(sd,sp,live){
   const pick=m=>({wind:m.EMBEDDED_WIND_FORECAST,solar:m.EMBEDDED_SOLAR_FORECAST});
   const match=recs=>(recs||[]).find(r=>String(r.SETTLEMENT_DATE).slice(0,10)===sd&&+r.SETTLEMENT_PERIOD===+sp);
-  if(live){ try{ const q=await j(`https://api.neso.energy/api/3/action/datastore_search?resource_id=${EMB_RES[0]}&limit=8`,8000);
+  const filtered=async id=>{ const f=encodeURIComponent(JSON.stringify({SETTLEMENT_DATE:sd+'T00:00:00',SETTLEMENT_PERIOD:+sp}));
+    const q=await j(`https://api.neso.energy/api/3/action/datastore_search?resource_id=${id}&filters=${f}&sort=_id%20desc&limit=1`,7000);
+    const m=q.result.records[0]; return m?pick(m):null; };
+  if(live){ try{ const q=await j(`https://api.neso.energy/api/3/action/datastore_search?resource_id=${EMB_LIVE}&limit=8`,8000);
       const m=match(q.result.records); if(m) return (lastEmb=pick(m)); }catch(e){} }
-  const f=encodeURIComponent(JSON.stringify({SETTLEMENT_DATE:sd+'T00:00:00',SETTLEMENT_PERIOD:sp}));
-  for(const id of EMB_RES){ try{ const q=await j(`https://api.neso.energy/api/3/action/datastore_search?resource_id=${id}&filters=${f}&sort=_id%20desc&limit=1`,8000);
-    const m=q.result.records[0]; if(m) return (lastEmb=pick(m)); }catch(e){} }
-  return lastEmb?{...lastEmb,stale:true}:{wind:0,solar:0,missing:true};
+  const year=+String(sd).slice(0,4), id=EMB_YEAR[year];
+  if(id && !embSlow.has(year)){
+    try{ const m=await filtered(id); if(m) return (lastEmb=m); }
+    catch(e){ embSlow.add(year); }
+  }
+  // Today and the days just ahead also sit in the live resource, which is small.
+  const age=Date.now()-Date.parse(sd+'T12:00:00Z');
+  if(!id && age>-16*86400000 && age<2*86400000){ try{ const m=await filtered(EMB_LIVE); if(m) return (lastEmb=m); }catch(e){} }
+  if(live && lastEmb) return {...lastEmb,stale:true};
+  return {wind:0,solar:0,missing:true};
 }
 async function fetchPnBoa(sd,sp){
   const [pnR,boaR]=await Promise.all([
@@ -1719,16 +1750,21 @@ async function latestPnBoa(sd,sp,spStart,live){
   }
   return {pn:[],boa:[],sd,sp,spStart,pnFailed:false,boaFailed:false,pnMissing:true,boaMissing:true};
 }
-async function fetchFuelinst(from,to){
-  const r=await settled(`${ELX}/datasets/FUELINST/stream?publishDateTimeFrom=${from.toISOString()}&publishDateTimeTo=${to.toISOString()}`);
+async function fetchFuelinst(from,to,sd,sp){
+  // A settlement date and period is one half-hour, which is what a past view asks for.
+  // Live keeps a publish-time window so the latest 5-minute reading can be picked out.
+  const url=sd
+    ? `${ELX}/datasets/FUELINST/stream?settlementDateFrom=${sd}&settlementDateTo=${sd}&settlementPeriod=${sp}`
+    : `${ELX}/datasets/FUELINST/stream?publishDateTimeFrom=${from.toISOString()}&publishDateTimeTo=${to.toISOString()}`;
+  const r=await settled(url);
   if(!r.ok) return {rows:[],failed:true};
   return {rows:Array.isArray(r.value)?r.value:[],failed:false};
 }
 async function fetchPeriod(target){ // target: settlement-period start (ms) or null for live
   const now=Date.now(), live=target==null, want=spAt(live?now:target);
-  const from=new Date(live?now-8*3600000:want.spStart-2*3600000);
-  const to=new Date(live?now:want.spStart+1800000+3*3600000);
-  const fiR=await fetchFuelinst(from,to);
+  const from=new Date(now-8*3600000), to=new Date(now);
+  const embP=live?null:embFor(want.sd,want.sp,false);
+  const fiR=live?await fetchFuelinst(from,to):await fetchFuelinst(null,null,want.sd,want.sp);
   let sd=want.sd, sp=want.sp, spStart=want.spStart, last=null, fi=[], fiMissing=true;
   const fiFailed=!!fiR.failed;
   if(fiR.rows.length){
@@ -1739,8 +1775,9 @@ async function fetchPeriod(target){ // target: settlement-period start (ms) or n
       sd=last.settlementDate||q.sd; sp=last.settlementPeriod||q.sp; spStart=q.spStart;
       fiMissing=false;
     } else {
-      const fuel=fiR.rows.filter(r=>{const s=Date.parse(r.startTime);return s>=spStart&&s<spStart+1800000;});
-      if(fuel.length){ last=fuel.reduce((a,b)=>b.startTime>a.startTime?b:a); fi=fuel.filter(r=>r.startTime===last.startTime); fiMissing=false; }
+      last=fiR.rows.reduce((a,b)=>b.startTime>a.startTime?b:a);
+      fi=fiR.rows.filter(r=>r.startTime===last.startTime);
+      fiMissing=false;
     }
   }
   // When FUELINST is available it sets the clock, so PN/BOA are fetched for the same half-hour.
@@ -1751,7 +1788,7 @@ async function fetchPeriod(target){ // target: settlement-period start (ms) or n
   if(fiMissing){ sd=pack.sd; sp=pack.sp; spStart=pack.spStart; }
   const pn=pack.pn, boa=pack.boa, pnMissing=!pack.pn.length, boaMissing=!pack.boa.length, pnFailed=!!pack.pnFailed, boaFailed=!!pack.boaFailed;
   const t=live?Math.min(now,spStart+1800000-60000):spStart+15*60000;
-  const emb=await embFor(sd,sp,live);
+  const emb=live?await embFor(sd,sp,true):await embP;
   const r=GBFlow.compute(GEO,{fuelinst:fi,pn,boa,emb,t});
   const dataTime=last?Date.parse(last.startTime):(live?t:spStart);
   Object.assign(r,{time:new Date(dataTime),sp,sd,spStart,embMissing:!!emb.missing,live,delayed:live&&(now-dataTime>15*60000),fiMissing,fiFailed,pnMissing,pnFailed,boaMissing,boaFailed});
@@ -1767,17 +1804,35 @@ async function loadDaRef(r){ // NESO day-ahead B6 forecast, for comparison only
 // ---------- prices & balancing payments (Elexon)
 const PL=Object.fromEntries(GEO.plants.map(x=>[x[0],x]));
 const gbp=v=>{ const a=Math.abs(v); return (v<0?'−':'')+'£'+(a>=1e6?(a/1e6).toFixed(2)+'m':a>=1e3?Math.round(a/1e3)+'k':Math.round(a)); };
-let PRICES=null, pricesAt=0, pricesTried=false, BAL=null; const balCache=new Map();
-async function loadPrices(){
-  if(PRICES && Date.now()-pricesAt<4*60000) return PRICES;
-  const now=Date.now(), from=new Date(now-50*3600000);
-  const days=[...new Set([0,1,2].map(i=>new Date(now-i*86400000).toLocaleDateString('sv-SE',{timeZone:'Europe/London'})))];
-  const [mid,...sys]=await Promise.all([j(`${ELX}/balancing/pricing/market-index?from=${from.toISOString()}&to=${new Date(now+3600000).toISOString()}&dataProviders=APXMIDP`).catch(()=>({data:[]})),...days.map(d=>j(`${ELX}/balancing/settlement/system-prices/${d}`).catch(()=>({data:[]})))]);
+let PRICES=null, pricesAt=0, pricesTried=false, pricesPending=false, priceCover=null, BAL=null; const balCache=new Map();
+const sysDay=new Map(); // settlement date -> system-price rows, so stepping nearby does not refetch the day
+const ukDate=ms=>new Date(ms).toLocaleDateString('sv-SE',{timeZone:'Europe/London'});
+function ukDates(fromMs,toMs){ const out=[]; for(let t=fromMs;t<=toMs+3600000;t+=6*3600000){ const d=ukDate(t); if(out[out.length-1]!==d) out.push(d); } return out; }
+async function loadPrices(endMs){
+  // About two days on the chart, fetched with a little extra so the arrows can move without a new request.
+  // The market-index endpoint rejects a from/to span of more than 7 days.
+  const live=viewAt==null, end=live?Date.now():endMs, needLo=end-49*3600000, needHi=live?Date.now():endMs;
+  if(PRICES && priceCover && needLo>=priceCover.lo && needHi<=priceCover.hi && (!live || Date.now()-pricesAt<4*60000)) return PRICES;
+  let fromMs=end-60*3600000, toMs=Math.min(Date.now()+3600000, end+6*3600000);
+  if(toMs-fromMs>6*86400000) fromMs=toMs-6*86400000;
+  const days=ukDates(fromMs,toMs);
+  const missing=days.filter(d=>!sysDay.has(d));
+  const [mid, ...got]=await Promise.all([
+    j(`${ELX}/balancing/pricing/market-index?from=${new Date(fromMs).toISOString()}&to=${new Date(toMs).toISOString()}&dataProviders=APXMIDP`).catch(()=>({data:[]})),
+    ...missing.map(d=>j(`${ELX}/balancing/settlement/system-prices/${d}`).then(x=>({d,rows:x.data||[]})).catch(()=>({d,rows:null})))
+  ]);
+  for(const g of got) if(g.rows) sysDay.set(g.d, g.rows);
   const by=new Map();
-  for(const s of sys) for(const r of s.data){ const t=Date.parse(r.startTime); by.set(t,{t,sd:r.settlementDate,sp:r.settlementPeriod,sys:r.systemSellPrice}); }
-  for(const r of mid.data){ const t=Date.parse(r.startTime); const o=by.get(t)||{t,sd:r.settlementDate,sp:r.settlementPeriod}; o.mid=r.price; o.midVol=r.volume; by.set(t,o); }
+  for(const d of days) for(const r of sysDay.get(d)||[]){ const t=Date.parse(r.startTime); if(t>=fromMs-1800000 && t<=toMs+1800000) by.set(t,{t,sd:r.settlementDate,sp:r.settlementPeriod,sys:r.systemSellPrice}); }
+  for(const r of mid.data||[]){ const t=Date.parse(r.startTime); if(t<fromMs-1800000||t>toMs+1800000) continue; const o=by.get(t)||{t,sd:r.settlementDate,sp:r.settlementPeriod}; o.mid=r.price; o.midVol=r.volume; by.set(t,o); }
   if(!by.size) throw new Error('no price data');
-  PRICES=[...by.values()].filter(o=>o.t>=now-49*3600000&&o.t<=now).sort((a,b)=>a.t-b.t); pricesAt=Date.now(); return PRICES;
+  PRICES=[...by.values()].sort((a,b)=>a.t-b.t); priceCover={lo:fromMs,hi:toMs}; pricesAt=Date.now(); return PRICES;
+}
+function viewPrices(){ // the ~48 hours drawn on the chart, ending at the half-hour on screen (or at now, when live)
+  if(!PRICES||!R) return [];
+  const end=R.live?Date.now():R.spStart+1800000, lo=end-49*3600000;
+  const slice=PRICES.filter(o=>o.t>=lo && o.t<=end);
+  return slice.some(o=>Math.abs(o.t-R.spStart)<=3*1800000)?slice:[];
 }
 async function loadBalancing(t,sd,sp){
   if(balCache.has(t)) return balCache.get(t);
@@ -1798,8 +1853,10 @@ async function balFor(r){
   return null;
 }
 async function loadExtras(my){
-  pricesTried=true;
-  try{ await loadPrices(); }catch(e){ console.warn('prices',e); }
+  pricesTried=true; pricesPending=true;
+  try{ await loadPrices(R?R.spStart:Date.now()); }catch(e){ console.warn('prices',e); }
+  pricesPending=false;
+  if(my!==loadSeq) return;
   let b=null; try{ b=await balFor(R); }catch(e){}
   if(my!==loadSeq) return;
   BAL=b; M=money(); drawBal(); pricePanel(); moneyPanel(); colourZones(); if(mode==='money') drawLayers(); if(selected) zonePanel(selected);
@@ -1858,8 +1915,10 @@ function drawBal(){
 }
 function pricePanel(){
   const pt=document.getElementById('ptiles'), pc=document.getElementById('pchart'), bp=document.getElementById('balpanel');
-  if(!PRICES||!PRICES.length){ pt.innerHTML='<p class="err">Price data unavailable.</p>'; pc.innerHTML=''; }
+  const series=viewPrices();
+  if(!series.length){ pt.innerHTML=pricesPending?'<p class="hint">Loading prices…</p>':'<p class="err">Price data unavailable.</p>'; pc.innerHTML=''; }
   else {
+  const PRICES=series;
   const at=PRICES.filter(o=>o.t<=R.spStart), cur=at[at.length-1]||PRICES[0];
   const midP=[...at].reverse().find(o=>o.mid!=null&&o.midVol>0)||[...at].reverse().find(o=>o.mid!=null), sysP=[...at].reverse().find(o=>o.sys!=null);
   const lab=o=>o&&o.t!==R.spStart?` (${fmtT(new Date(o.t))})`:'';
@@ -1873,9 +1932,9 @@ function pricePanel(){
   const line=(key)=>{ let d='',pen=false; for(const o of PRICES){ if(o[key]==null){pen=false;continue;} d+=(pen?'L':'M')+X(o.t).toFixed(1)+','+Y(o[key]).toFixed(1); pen=true; } return d; };
   const tk=hi-lo>400?200:hi-lo>200?100:50, ticks=[]; for(let v=Math.ceil(lo/tk)*tk;v<=hi;v+=tk) ticks.push(v);
   const days=[]; for(const o of PRICES){ const h=+new Date(o.t).toLocaleString('en-GB',{hour:'2-digit',hour12:false,timeZone:'Europe/London'}); if(h===0&&new Date(o.t).getUTCMinutes()===0||h===0&&!days.length) days.push(o.t); }
-  pc.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Wholesale and imbalance prices over the last two days">
+  pc.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Wholesale and imbalance prices over about two days, up to the half-hour shown">
     ${ticks.map(v=>`<line class="grid" x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${m.l-4}" y="${Y(v)+3.5}" text-anchor="end">${UNIT==='kwh'?v/10+'p':'£'+v}</text>`).join('')}
-    ${[...new Set(days)].map(t=>`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H-m.b}" stroke-dasharray="2 3"/><text class="ax" x="${X(t)+3}" y="${H-5}">${new Date(t).toLocaleDateString('en-GB',{weekday:'short',timeZone:'Europe/London'})}</text>`).join('')}
+    ${[...new Set(days)].map(t=>`<line class="grid" x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H-m.b}" stroke-dasharray="2 3"/><text class="ax" x="${X(t)+3}" y="${H-5}">${new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',timeZone:'Europe/London'})}</text>`).join('')}
     <path d="${line('sys')}" fill="none" stroke="var(--f-imports)" stroke-width="1.6" stroke-dasharray="4 3"/>
     <path d="${line('mid')}" fill="none" stroke="var(--text-primary)" stroke-width="2"/>
     <line x1="${X(R.spStart)}" x2="${X(R.spStart)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--text-primary)" stroke-width="1"/>
@@ -1888,7 +1947,7 @@ function pricePanel(){
     const txt=`${fmtT(new Date(o.t),true)} · ${o.mid!=null?pu(o.mid):'–'} / ${o.sys!=null?pu(o.sys):'–'} ${puLab()}`, tx=Math.min(Math.max(X(o.t),m.l+70),W-m.r-70);
     hov.innerHTML+=`<text x="${tx}" y="${m.t+9}" text-anchor="middle" style="font-size:11px;fill:var(--text-primary);paint-order:stroke;stroke:var(--surface-1);stroke-width:3px">${txt}</text>`; };
   svgc.onmouseleave=()=>{ hov.innerHTML=''; };
-  svgc.onclick=e=>{ const o=near(e); if(!liveStart) return; const k=Math.round((liveStart-o.t)/1800000); if(k>=0&&k<=96&&k!==offset){ offset=k; step(); } };
+  svgc.onclick=e=>{ const o=near(e); const at=Math.floor(o.t/1800000)*1800000; showWhen(at); };
   }
   // balancing summary
   if(!BAL){ bp.innerHTML=`<h3>Balancing payments</h3><p class="err">Balancing payments data unavailable.</p>`; return; }
@@ -1909,19 +1968,85 @@ function pricePanel(){
       return `<div class="br"><span>${u.name.replace(/ \(.*\)$/,'')}<div class="sub">${ZN[u.z]||'location unknown'} · ${v?mwh(v)+(up?' more':' less'):(up?'make more':'make less')}${u.tot<0?' · paid back':''}</div></span><span>${gbp(u.tot)}</span></div>`; }).join('')}</div>`;
 }
 const fmtT=(d,withDay)=>d.toLocaleString('en-GB',{...(withDay?{weekday:'short',day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
+// UK civil time ↔ UTC. Settlement periods are half-hours of Europe/London, which line up with UTC
+// half-hours except on the two clock-change days.
+function ukCivilToUtc(dateStr,timeStr){
+  const [y,mo,d]=dateStr.split('-').map(Number);
+  const [h,mi]=timeStr.split(':').map(Number);
+  if(!y||mo<1||mo>12||d<1||d>31||h<0||h>23||mi<0||mi>59||[y,mo,d,h,mi].some(n=>Number.isNaN(n))) return NaN;
+  let utc=Date.UTC(y,mo-1,d,h,mi);
+  const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+  for(let i=0;i<3;i++){
+    const p={}; for(const part of fmt.formatToParts(new Date(utc))) if(part.type!=='literal') p[part.type]=part.value;
+    const asUTC=Date.UTC(+p.year,+p.month-1,+p.day,+(p.hour==='24'?'00':p.hour),+p.minute);
+    const delta=Date.UTC(y,mo-1,d,h,mi)-asUTC;
+    if(!delta) break;
+    utc+=delta;
+  }
+  return utc;
+}
+const EARLIEST=ukCivilToUtc('2016-03-01','00:00'); // first day Elexon still serves FUELINST and physical notifications
+function ukStamp(ms){ return new Date(ms).toLocaleString('sv-SE',{timeZone:'Europe/London'}).slice(0,16).replace(' ','T'); }
+function parseWhen(raw){
+  if(!raw) return null;
+  const m=/^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})/.exec(String(raw).trim());
+  if(!m) return null;
+  const ms=ukCivilToUtc(m[1],m[2]+':'+m[3]);
+  if(!Number.isFinite(ms)) return null;
+  if(new Date(ms).toLocaleString('sv-SE',{timeZone:'Europe/London'}).slice(0,10)!==m[1]) return null;
+  let at=Math.floor(ms/1800000)*1800000;
+  if(at<EARLIEST) at=EARLIEST;
+  if(at>=spAt(Date.now()).spStart) return null;
+  return at;
+}
+function writeUrl(){
+  // Keep the colon in the time readable (?t=2026-06-23T18:00). searchParams.set would write %3A.
+  const u=new URL(location.href);
+  u.searchParams.delete('t');
+  const rest=u.searchParams.toString();
+  const t=viewAt==null?'':(rest?'&':'')+'t='+ukStamp(viewAt);
+  const search=(rest||t)?'?'+rest+t:'';
+  const next=u.pathname+search+u.hash;
+  if(next!==location.pathname+location.search+location.hash){ try{ history.replaceState(null,'',next); }catch(e){} }
+}
+function syncNav(){
+  const live=viewAt==null;
+  document.getElementById('next').disabled=live;
+  document.getElementById('prev').disabled=viewAt!=null&&viewAt-1800000<EARLIEST;
+  document.getElementById('live').classList.toggle('on',live);
+}
+function syncWhen(ms){
+  const date=document.getElementById('whenDate'), time=document.getElementById('whenTime');
+  if(!date||document.activeElement===date||document.activeElement===time) return;
+  const local=new Date(ms).toLocaleString('sv-SE',{timeZone:'Europe/London'});
+  date.value=local.slice(0,10); time.value=local.slice(11,16);
+}
 let loadSeq=0, stepTimer=null;
 function getPeriod(key){ // one request per half-hour, shared by every caller
   if(!cache.has(key)) cache.set(key, fetchPeriod(key).catch(e=>{ cache.delete(key); throw e; }));
   return cache.get(key);
 }
+function showWhen(at){ // null means live; a number is the start of a settlement period
+  if(at!=null){
+    at=Math.floor(at/1800000)*1800000;
+    if(at<EARLIEST) at=EARLIEST;
+    const edge=liveStart||spAt(Date.now()).spStart;
+    if(at>=edge) at=null;
+  }
+  if(at===viewAt) return;
+  viewAt=at; step();
+}
 async function load(){
-  const my=++loadSeq, stamp=document.getElementById('stamp');
-  stamp.textContent=offset===0||!liveStart?'Loading…':`Loading ${fmtT(new Date(liveStart-offset*1800000),true)}…`;
+  const my=++loadSeq, stamp=document.getElementById('stamp'), want=viewAt;
+  stamp.textContent=want==null?'Loading…':`Loading ${fmtT(new Date(want),true)}…`;
+  syncNav();
   let r;
-  if(offset===0){ r=await fetchPeriod(null); liveStart=r.spStart; cache.set(r.spStart,Promise.resolve(r)); }
-  else r=await getPeriod(liveStart-offset*1800000);
-  if(my!==loadSeq) return;            // a newer request has superseded this one
-  R=r; daRef=r.daRef; BAL=(BAL&&r.live&&BAL.t>=r.spStart-5*1800000)||(BAL&&BAL.t===r.spStart)?BAL:null; draw(); drawBal(); pricePanel(); loadExtras(my);
+  if(want==null){ r=await fetchPeriod(null); liveStart=r.spStart; cache.set(r.spStart,Promise.resolve(r)); }
+  else r=await getPeriod(want);
+  if(my!==loadSeq||want!==viewAt) return;            // a newer request has superseded this one
+  R=r; daRef=r.daRef; BAL=(BAL&&r.live&&BAL.t>=r.spStart-5*1800000)||(BAL&&BAL.t===r.spStart)?BAL:null;
+  pricesPending=!viewPrices().length;
+  draw(); drawBal(); pricePanel(); loadExtras(my);
   loadDaRef(r).then(()=>{ if(my===loadSeq&&R===r){ daRef=r.daRef; panel(); } });
   const bits=[];
   if(r.live&&r.delayed) bits.push(`<b>Delayed</b> · ${fmtT(r.time)} UK time<span class="long"> · latest available</span>`);
@@ -1932,9 +2057,9 @@ async function load(){
   if(r.boaFailed) bits.push('<span class="err">no acceptances</span>');
   if(r.embMissing) bits.push('<span class="err">no embedded estimate</span>');
   stamp.innerHTML=bits.join(' · ');
-  document.getElementById('next').disabled=offset===0; document.getElementById('live').classList.toggle('on',offset===0);
+  syncWhen(r.spStart); writeUrl(); syncNav();
 }
-function step(){ clearTimeout(stepTimer); const s=document.getElementById('stamp'); if(liveStart) s.textContent=offset===0?'Loading…':`Loading ${fmtT(new Date(liveStart-offset*1800000),true)}…`; document.getElementById('next').disabled=offset===0; stepTimer=setTimeout(run,250); }
+function step(){ clearTimeout(stepTimer); writeUrl(); syncNav(); const s=document.getElementById('stamp'); s.textContent=viewAt==null?'Loading…':`Loading ${fmtT(new Date(viewAt),true)}…`; if(viewAt!=null) syncWhen(viewAt); stepTimer=setTimeout(run,250); }
 function run(){ const my=loadSeq+1; load().catch(e=>{ if(my!==loadSeq) return; console.error(e); document.getElementById('stamp').innerHTML=`<span class="err">Could not load data (${e.message}).</span>`; }); }
 
 // ---------- drawing
@@ -1989,7 +2114,7 @@ function colourZones(){
 // CfD: generators on a Contract for Difference get (strike − reference price) on top, or pay it back when the price is above strike;
 //      the levy that funds it is paid by suppliers in proportion to the electricity they supply.
 // Balancing: payments by the system operator to particular units, recovered from demand through BSUoS.
-function priceFor(t){ if(!PRICES||!PRICES.length) return null; const at=PRICES.filter(o=>o.t<=t&&o.mid!=null); const o=at[at.length-1]; return o?{P:o.mid,t:o.t}:null; }
+function priceFor(t){ if(!PRICES||!PRICES.length) return null; const at=PRICES.filter(o=>o.mid!=null&&o.t<=t+60000&&o.t>=t-3*1800000); const o=at[at.length-1]; return o?{P:o.mid,t:o.t}:null; }
 function money(){
   if(!R) return null; const pr=priceFor(R.spStart); if(!pr) return null;
   const P=pr.P, h=0.5, Z={}; let dTot=0;
@@ -2011,11 +2136,11 @@ function moneyRows(q){ const r=(a,v,sub)=>`<tr><td>${a}${sub?`<div class="hint">
     <tr class="tot"><td>Net ${q.net>=0?'received':'paid out'}</td><td class="num">${q.net>=0?'+':''}${gbp(q.net)}</td></tr></table>`; }
 function moneyPanel(){
   const mp=document.getElementById('moneypanel'); M=money();
-  if(!M){ mp.innerHTML=(R&&pricesTried)?'<h3>Money in / out</h3><p class="err">Money in / out data unavailable.</p>':''; return; }
+  if(!M){ mp.innerHTML=(R&&pricesPending)?'<h3>Money in / out</h3><p class="hint">Loading prices…</p>':(R&&pricesTried)?'<h3>Money in / out</h3><p class="err">Money in / out data unavailable.</p>':''; return; }
   const top=Object.entries(M.Z).sort((a,b)=>b[1].net-a[1].net);
   const line=([z,q])=>`<div class="br"><span>${ZN[z]}</span><span>${q.net>=0?'+':''}${gbp(q.net)}</span></div>`;
   mp.innerHTML=`<h3>Money for the half-hour ${fmtT(new Date(R.spStart))}–${fmtT(new Date(R.spStart+1800000))}</h3>
-    <p class="hint" style="margin:2px 0 6px">Who pays whom, at ${pu(M.P)}${puLab()} (market index${M.pt!==R.spStart?', '+fmtT(new Date(M.pt)):''}). Electricity used: <b>${gbp(M.use)}</b>. CfD difference payments: <b>${gbp(M.cfdTot)}</b>${M.cfdTot<0?' (returned by generators)':''}. Balancing: <b>${BAL?gbp(M.balTot):'not yet published'}</b>. ${M.imp>=M.exp?`Net paid abroad for imports: <b>${gbp(M.imp-M.exp)}</b>`:`Net received from abroad for exports: <b>${gbp(M.exp-M.imp)}</b>`}.</p>
+    <p class="hint" style="margin:2px 0 6px">Who pays whom, at ${pu(M.P)}${puLab()} (market index${M.pt!==R.spStart?', '+fmtT(new Date(M.pt)):''}). Electricity used: <b>${gbp(M.use)}</b>. CfD difference payments: <b>${gbp(M.cfdTot)}</b>${M.cfdTot<0?' (returned by generators)':''}. Balancing: <b>${BAL?gbp(M.balTot):(R.live?'not yet published':'unavailable')}</b>. ${M.imp>=M.exp?`Net paid abroad for imports: <b>${gbp(M.imp-M.exp)}</b>`:`Net received from abroad for exports: <b>${gbp(M.exp-M.imp)}</b>`}.</p>
     <div class="balrows">${top.map(line).join('')}</div>
     <p class="hint" style="margin-top:6px">An accounting picture: regions that export are paid for what they sell. CfD amounts are estimates from current strike prices (LCCC, ${CFD._asof}) against the half-hour price; about 1.3 GW of small distribution-connected CfD capacity is not counted. Choose <b>Money in / out</b> on the map to see it.</p>`;
 }
@@ -2281,12 +2406,13 @@ function zonePanel(z){
 const recolour=()=>{ labCache={}; if(R) colourZones(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolour);
 new MutationObserver(recolour).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
-document.getElementById('prev').onclick=()=>{ if(offset<96&&liveStart){ offset++; step(); } };
-document.getElementById('next').onclick=()=>{ if(offset>0){ offset--; step(); } };
-document.getElementById('live').onclick=()=>{ offset=0; clearTimeout(stepTimer); run(); };
+document.getElementById('prev').onclick=()=>{ const base=viewAt==null?(liveStart||spAt(Date.now()).spStart):viewAt; if(base-1800000<EARLIEST) return; showWhen(base-1800000); };
+document.getElementById('next').onclick=()=>{ if(viewAt!=null) showWhen(viewAt+1800000); };
+document.getElementById('live').onclick=()=>{ viewAt=null; clearTimeout(stepTimer); writeUrl(); syncNav(); run(); };
+document.getElementById('when').onsubmit=e=>{ e.preventDefault(); const d=document.getElementById('whenDate').value, tv=document.getElementById('whenTime').value||'00:00'; if(!d) return; const ms=ukCivilToUtc(d,tv.slice(0,5)); if(!Number.isFinite(ms)) return; showWhen(Math.floor(ms/1800000)*1800000); };
 document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=e=>{ const was=mode; mode=e.target.value; if(!R) return; colourZones(); if(was==='money'||mode==='money'){ hideTip(); drawLayers(); } updateLegendMoney(); });
 function updateLegendMoney(){ document.querySelectorAll('.lg-power').forEach(n=>n.style.display=mode==='money'?'none':''); document.querySelectorAll('.lg-money').forEach(n=>n.style.display=mode==='money'?'':'none'); }
-document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea'))return; if(e.key==='ArrowLeft')document.getElementById('prev').click(); if(e.key==='ArrowRight'&&offset>0)document.getElementById('next').click(); });
+document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea,select'))return; if(e.key==='ArrowLeft')document.getElementById('prev').click(); if(e.key==='ArrowRight'&&viewAt!=null)document.getElementById('next').click(); });
 document.getElementById('fkeys').innerHTML=FUELS.filter(f=>f[0]!=='Imports').map(([k])=>`<span><i class="sw" style="background:${FCOL[k]}"></i>${k==='Other'?'Other (hydro, storage, oil)':k}</span>`).join('');
 document.getElementById('tPlants').onchange=e=>{ svg.classList.toggle('hide-plants',!e.target.checked); drawBal(); };
 function setUnit(u){ UNIT=u; try{ localStorage.setItem('gbpf-unit',u); }catch(e){} document.querySelectorAll('.unitctl button').forEach(b=>{ b.classList.toggle('on',b.dataset.u===u); b.setAttribute('aria-pressed',b.dataset.u===u); }); if(R&&PRICES) pricePanel(); }
@@ -2294,9 +2420,12 @@ document.querySelectorAll('.unitctl button').forEach(b=>b.onclick=()=>setUnit(b.
 document.getElementById('tBal').onchange=e=>svg.classList.toggle('hide-bal',!e.target.checked);
 document.getElementById('tLabels').onchange=e=>svg.classList.toggle('hide-labels',!e.target.checked);
 svg.addEventListener('click',e=>{ if(!e.target.closest('.plant,.balmark')) hideTip(); });
+viewAt=parseWhen(new URLSearchParams(location.search).get('t'));
+document.getElementById('whenDate').max=ukDate(Date.now());
+syncWhen(viewAt!=null?viewAt:spAt(Date.now()).spStart); syncNav();
 const fromHash=Object.keys(SLUG).find(k=>SLUG[k]===location.hash.slice(1));
 select(fromHash||'_C',!fromHash); updateLegendMoney(); if(location.hash==='#landscape3d'){ LS.dim='3d'; setView('land'); } else if(location.hash==='#landscape') setView('land');
-run(); setInterval(()=>{ if(offset===0) run(); },5*60000);
+run(); setInterval(()=>{ if(viewAt==null) run(); },5*60000);
 })();
 </script>
 </body>
